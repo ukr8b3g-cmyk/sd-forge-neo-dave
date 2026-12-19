@@ -1,18 +1,10 @@
 [project]
-name = "comfyui-anima-dave"
-description = "DAVE (DC Attenuation for diVersity Enhancement) as a drop-in MODEL patch for the Anima / Cosmos-predict2 DiT and MOSS-Image: recover same-prompt sample diversity by attenuating the DC component of early-mid blocks over the first tau fraction of steps. Self-contained — bundles the shipped block-pool masks, pulls no training-repo code."
-version = "0.2.2"
+name = "sd-forge-neo-dave"
+description = "Anima and MOSS-Image composition diversity for Forge Neo"
+version = "0.1.0"
 license = { file = "LICENSE" }
-# torch / numpy ship with any ComfyUI install; listed for a bare `pip install .`.
-dependencies = [
-    "torch",
-    "numpy",
-]
+dependencies = ["torch", "numpy"]
 
 [project.urls]
-Repository = "https://github.com/sorryhyun/ComfyUI-Anima-DAVE"
-
-[tool.comfy]
-PublisherId = "sorryhyun"
-DisplayName = "Anima / MOSS DAVE (Diversity)"
-Icon = ""
+Upstream = "https://github.com/sorryhyun/ComfyUI-Anima-DAVE"
+Repository = "https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave"

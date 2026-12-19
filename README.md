@@ -1,162 +1,114 @@
-# ComfyUI-Anima-DAVE
+# DAVE for Forge Neo
 
-**DAVE** (DC Attenuation for diVersity Enhancement, training-free) as a one-node
-ComfyUI **MODEL patch** for the Anima / Cosmos-`predict2` DiT and for
-**MOSS-Image** (the [`moss-image`](https://github.com/OpenMOSS/MOSS-Image) node).
+[日本語はこちら](#japanese) · [Download v0.1.0](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.1.0/sd-forge-neo-dave-v0.1.0.zip)
 
-Diffusion models often collapse to near-identical layouts across seeds for the
-same prompt. DAVE recovers that diversity by **attenuating the DC component** —
-the per-channel spatial average `μ` — of each *early-mid* transformer block's
-output, over only the **first `tau` fraction** of denoising steps. The DC carries
-the seed-shared global layout/conditioning; the AC residual `h − μ` carries the
-seed-specific structure. Pulling DC down lets the AC breathe without rewriting it:
+**Forge Neo only.** This is an independent fork of [sorryhyun/ComfyUI-Anima-DAVE](https://github.com/sorryhyun/ComfyUI-Anima-DAVE/tree/38d03029adaf6b5f9a314e4563f4932640608fe3), adapted for Forge Neo. It supports Anima and MOSS-Image. ComfyUI, reForge and other WebUI builds are outside this fork’s scope.
 
-```
-ĥ = α·μ + (h − μ) = h − (1 − α)·μ        with  (1 − α) = strength · w(ℓ)
-```
+DAVE helps vary framing and poses across seeds when a prompt keeps producing similar compositions. It attenuates the spatial mean of selected transformer features during early sampling. Try the same seed with DAVE off and on, then compare several seeds. Check hands, text and clothing as details can change.
 
-## Install
+## Installation
 
-Clone into `ComfyUI/custom_nodes/` (or install via ComfyUI-Manager):
+In **Extensions → Install from URL**, paste the following URL, click **Install**, then restart Forge Neo.
 
-```bash
-cd ComfyUI/custom_nodes
-git clone https://github.com/sorryhyun/ComfyUI-Anima-DAVE comfyui-anima-dave
+```text
+https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave.git
 ```
 
-No extra dependencies (torch + numpy ship with ComfyUI). The block-pool masks are
-bundled (`dave_alpha.npz` for Anima, `moss_dave_alpha.npz` for MOSS-Image).
+Alternatively, run this command inside Forge Neo’s `extensions/` directory and restart.
+
+```sh
+git clone https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave.git
+```
+
+For a ZIP install, extract the release ZIP into `extensions/` so that `extensions/sd-forge-neo-dave/scripts/dave_neo.py` exists. Use one installation method. To update a Git installation, run `git pull --ff-only` inside the extension folder. For a ZIP installation, replace the extension files with the new release. Restart Forge Neo after updating.
 
 ## Usage
 
-Insert **Anima / MOSS DAVE (after compile)** between your model loader and the KSampler:
+Place the extension folder under Forge Neo's extensions directory and start Forge Neo. Uses Forge's PyTorch and NumPy. No additional weights are required.
 
-```
-UNETLoader ─▶ Anima DAVE ─▶ KSampler ─▶ …
-```
+- Check **DAVE** in txt2img or img2img to enable it for the current session. Expand the row to change the next startup default with the orange button. Each tab has its own default, initially off. The preference is saved next to the active Forge settings file in a separate file for each tab.
+- Open **Settings → Extensions → DAVE** for generation settings. Apply settings after editing. Reload the UI after changing the language. Auto follows Forge localization.
+- Hires.fix uses DAVE only for the initial generation unless explicitly enabled for the high-resolution pass.
+- Select **Custom** to use the strength and early step fraction sliders. A fraction of 0 enables every step. With a positive fraction, a sampler must expose Forge's sampling_sigmas schedule. The duration is rounded to the nearest step with a minimum of one.
+- Automatic block selection uses Anima blocks 8–18 or MOSS-Image layers 19–30. MOSS text, appended reference tokens, reference KV preprocessing and 18 excluded channels are preserved. Custom ranges are zero-based and inclusive. Incompatible models and invalid ranges are skipped.
 
-If you also use **Anima Block Compile**, DAVE must come **after** it:
+| Preset | Strength | Early step fraction |
+| --- | ---: | ---: |
+| Subtle | 0.10 | 0.06 |
+| Balanced (default) | 0.30 | 0.06 |
+| Creative | 0.15 | 0.10 |
+| Strong | 0.50 | 0.10 |
 
-```
-UNETLoader ─▶ Anima Block Compile ─▶ Anima DAVE ─▶ KSampler ─▶ …
-```
+These are starting points. Balanced uses the upstream defaults. The other presets are local choices.
 
-Run a seed grid and you'll see same-prompt diversity open up.
+## Integration
 
-### Knobs
+Forge PNG Info records the active settings. The checkbox is restored by the script and parameter differences use Forge's settings overrides. X/Y/Z Plot offers DAVE Enabled, Preset, Strength and Tau. Numeric axes override the corresponding preset values.
 
-| Input | Default | Notes |
-|-------|---------|-------|
-| `mask` | `auto` | Per-block pool `w(ℓ)`. `auto` picks the shipped mask for the loaded model: flat **blocks 8–18** on Anima (`dave_alpha.npz`), **blocks 19–30** of 42 on MOSS-Image (`moss_dave_alpha.npz`). |
-| `strength` | `0.30` | Per-block DC-removal dose `s = (1−α) = strength·w(ℓ)` — **not a linear "more = stronger" knob** ([see below](#what-strength-actually-does-issue-1)). Its effect on *structure* is non-monotonic and often peaks **low** (`~0.05–0.2`); `0.30` is a safe all-round default, `~0.80` removes the most DC at `tau=0.10`. `0` disables. |
-| `tau` | `0.06` | Fraction of early (high-σ) steps DAVE is active (3 of 50 steps). **Keep ≤ 0.10.** `0` = every step. |
+API example for the always-on script
 
-### The one rule that matters
-
-**Window width hurts more than dose.** Text and hands stay legible at `tau=0.10`
-even at `strength=0.80`, but at `tau=0.15` even `strength=0.50` starts garbling
-them. Tighten `tau` first; spend any remaining headroom on `strength`.
-
-Recommended starting points:
-
-- **Safe / default:** `tau=0.06`, `strength=0.30`
-- **Most layout diversity:** `tau=0.10`, sweep `strength` **low** first (`0.05 → 0.2`)
-- **Most raw DC removed:** `tau=0.10`, `strength=0.80`
-- **Avoid:** `tau ≥ 0.15` (legibility falls off a cliff)
-
-### What `strength` actually does (issue #1)
-
-`strength` is **not** a global "more = stronger" intensity multiplier. It sets the
-per-block DC-removal dose
-
-```
-(1 − α_ℓ) = strength · w(ℓ)        # fraction of DC removed at pooled block ℓ
-h ← h − (1 − α_ℓ) · μ              # the edit, applied per pooled block
+```json
+{"alwayson_scripts":{"DAVE":{"args":[true]}},"override_settings":{"dave_preset":"Custom","dave_strength":0.15,"dave_tau":0.1}}
 ```
 
-where `w(ℓ)` is the block's pool weight — ranked offline by
-`power_ratio(ℓ) · max(0, DC−AC gap(ℓ))` and binarized in the shipped mask to a flat
-`1.0` over the **early-mid structural band, blocks 8–18** (later detail blocks are
-deliberately excluded).
+## Compatibility and credits
 
-Why the diversity effect peaks **low** rather than at the top of the range: those
-pooled blocks set the **overall structure**, so even a small dose there reshuffles
-same-prompt *layout* — the change you actually want. Pushing `strength` higher
-removes more DC (more total change) but trades structural diversity for legibility,
-and the network increasingly compensates, so layouts can converge again while text
-and hands degrade. So for fresh layouts, **sweep low strengths first** (`~0.05–0.2`);
-reach for `~0.80` only when you want the maximum DC knocked out and have `tau` pinned
-at `0.10`.
+Tested on Forge Neo 2.34 with anima-Luc_v4 and Moss-Luc-v4-int8 using Euler / Simple, 20 steps and CFG 3. All four presets and OFF were tested at one fixed seed. This verifies activation and reproducibility for that setup. The best preset depends on your prompt and model.
 
-> With a **custom continuous mask** (non-binary `w(ℓ)`), `strength` additionally
-> acts as a soft selector: lowering it drops the lowest-weight blocks below the
-> activation threshold first, so the dose concentrates on the highest-weight
-> (structure-carrying) blocks — the same low-strength sweet spot, by a second route.
+The masks and attenuation math come from [Seunghyun Ji’s original node](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) v0.2.2, © 2026 Seunghyun Ji, [MIT license](LICENSE). This fork replaces the ComfyUI entry point with Forge Neo sampling hooks, controls, presets and settings. [DAVE research project](https://github.com/daheekwon/DAVE)
 
-## MOSS-Image
+---
 
-Wire it after the model-side nodes of the `moss-image` example workflow:
+<a id="japanese"></a>
 
+## DAVE for Forge Neo 日本語ガイド
+
+[English](#dave-for-forge-neo) · [v0.1.0 の ZIP をダウンロード](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.1.0/sd-forge-neo-dave-v0.1.0.zip)
+
+**Forge Neo 専用の拡張機能です。** [sorryhyun 氏の ComfyUI-Anima-DAVE](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) をフォークし、Forge Neo 向けに移植しました。対応モデルは Anima と MOSS-Image です。ComfyUI、reForge、その他の WebUI は対象外です。
+
+同じプロンプトで Seed を変えても似た構図が続くときに、人物の向きや画角に変化を出しやすくします。生成初期にモデル内部の特徴量の空間平均を弱める仕組みです。まず同じ Seed でオンとオフを比較し、次に複数の Seed で試してみてください。手や文字、衣装の細部も変わることがあります。
+
+### インストール
+
+**Extensions → Install from URL** に以下の URL を貼り付け、**Install** を押して Forge Neo を再起動します。
+
+```text
+https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave.git
 ```
-MOSS-Image HF Loader ─▶ ModelSamplingSD3 ─▶ SkipLayerGuidanceDiTSimple (22) ─▶ DAVE ─▶ KSampler
+
+手動で導入する場合は、Forge Neo の `extensions/` フォルダーで次のコマンドを実行し、再起動します。
+
+```sh
+git clone https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave.git
 ```
 
-`mask=auto`, `strength=0.30`, `tau=0.06` (the defaults) are the MOSS operating
-point too. Differences from Anima, all handled inside the node:
+ZIP 版は `extensions/` に展開し、`extensions/sd-forge-neo-dave/scripts/dave_neo.py` があることを確認して再起動します。導入方法はどれか一つを選んでください。追加のモデルやライブラリは不要です。
 
-- **Image tokens only.** A MOSS block outputs `[image | text]`; μ is the mean over
-  the image tokens and the text tokens pass through.
-- **Massive channels left out.** On MOSS ~99 % of the image tokens' mean sits in
-  a handful of massive-activation channels (channel 1356 alone is ~1900× the median
-  at block 0) that are identical across seeds and prompts. Removing a fraction of
-  them shifts the block output instead of unlocking it, so the 18 channels listed
-  in the mask's `exclude_channels` are left out of μ.
-- **Pool 19–30.** Measured on MOSS-Image-Base (3 prompts × 8 seeds, cross-seed
-  similarity of the seed-specific residual at the last step): blocks 8–18 alone
-  move it 0.406 → 0.379; 19–30 move it to 0.209, the same as 8–30; adding 31–40
-  gains little and makes the per-seed global tone drift further.
-- **Expect** more varied framing / pose / panel layout, legible text, and slightly
-  looser hands and objects than vanilla; now and then a global attribute (e.g. a
-  sunset sky) drifts on one seed.
+Git 版の更新は拡張フォルダー内で `git pull --ff-only` を実行します。ZIP 版は新しい配布ファイルに差し替えます。更新後は Forge Neo を再起動してください。
 
-## How it works
+### 使い方
 
-DAVE edits *per-block intermediate features* gated by *per-step σ*, so it has to
-live inside the model forward — hence a MODEL patch, not a sampler or latent node.
-The patch installs a keyed `APPLY_MODEL` wrapper that, on each step, reads the
-live σ schedule from `transformer_options` to decide the `tau` gate, binds the
-live `diffusion_model` off the executor, and (when active) registers a
-post-`forward` hook on each pooled block that subtracts `(1−α)·μ`. Hooks are torn
-down after every `apply_model` call, so nothing leaks across seeds or runs.
+1. txt2img または img2img で **DAVE** にチェックを入れて生成します。
+2. 次回起動時の初期状態を変えるには、見出しを開いてオレンジ色のボタンを押します。現在のチェック状態は変わりません。初期値は両タブともオフで、設定は Forge の設定ファイルと同じ場所にタブ別に保存されます。
+3. **Settings → Extensions → DAVE** でプリセットを選び、**Apply settings** を押します。表示言語の Auto は Forge の言語設定に従います。言語を変えたら UI を再読み込みしてください。
 
-## Composition / caveats
+| プリセット | 適用強度 | 生成初期に適用する割合 |
+| --- | ---: | ---: |
+| Subtle | 0.10 | 0.06 |
+| Balanced（既定） | 0.30 | 0.06 |
+| Creative | 0.15 | 0.10 |
+| Strong | 0.50 | 0.10 |
 
-- **Compose order with Block Compile:** wire DAVE **after** Anima Block Compile
-  (`loader → Block Compile → DAVE → sampler`). Block Compile swaps each block for
-  a compiled `OptimizedModule` *inside* its own `APPLY_MODEL` wrapper; patcher
-  wrappers nest in wiring order, so DAVE-after runs *inside* that swap and hooks
-  the live compiled modules (the hook fires in eager after the compiled forward).
-  Wiring DAVE *before* Block Compile puts it outside the swap and it silently
-  no-ops (fails safe — no corruption).
-- **CFG:** the edit applies uniformly to both the cond and uncond forwards.
-- **Custom samplers:** the `tau` gate maps the current step against
-  `transformer_options["sample_sigmas"]`. A sampler that doesn't publish the
-  schedule falls back to running DAVE on every step (same as `tau=0`).
+Balanced は元ノードの既定値です。ほかの3種類はこのフォークで追加しました。強度と適用割合を手動で変えるには **Custom** を選びます。
 
-This is a faithful port of the in-repo `library/inference/corrections/dave.py`
-(`--dave` CLI path); the DC-mean math is bit-for-bit identical on ComfyUI's
-native 5D `(B,T,H,W,D)` block output. The MOSS path matches the trainer repo's
-`library/moss/dave.py` bit-for-bit on a block output.
+- 適用割合が 0 のときは全ステップに適用します。正の値ではステップ数に割合を掛けて最も近い整数に丸め、最低1ステップに適用します。サンプラーから `sampling_sigmas` を取得できない場合は、正の割合での補正をスキップします。
+- Hires.fix では初回生成だけに適用します。高解像度化にも使う場合は設定で有効にしてください。
+- 自動選択の対象は Anima の 8～18 番、MOSS-Image の 19～30 番です。MOSS のテキスト、参照画像のトークンと参照用 KV の前処理、指定の18チャンネルは補正対象から外します。手動指定は 0 始まりで終了番号を含みます。非対応モデルや無効な範囲では補正をスキップします。
+- PNG Info に適用設定を記録します。読み込み時はチェック状態を復元し、数値などの差分には Forge の設定上書きを使います。X/Y/Z Plot は有効状態、プリセット、強度、適用割合に対応し、数値軸がプリセットに優先します。[API の使用例](#integration)
 
-## Reference
+### 動作確認とクレジット
 
-DAVE is introduced in:
+Forge Neo 2.34 の anima-Luc_v4 と Moss-Luc-v4-int8 で、Euler / Simple、20 ステップ、CFG 3、同一 Seed でオフと全4プリセットの動作を確認しました。構図の変化はモデルやプロンプトによって異なります。
 
-> **Breaking the Lock-in: Diversifying Text-to-Image Generation via
-> Representation Modulation**, ICML 2026.
-
-- Paper repo: <https://github.com/daheekwon/DAVE>
-
-## License
-
-MIT (this node). DAVE method © its authors.
+[元ノード](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) v0.2.2 のマスクと補正計算を引き継ぎ、生成処理への組み込み、操作パネル、プリセット、設定画面を Forge Neo 向けに実装しました。© 2026 Seunghyun Ji · [MIT ライセンス](LICENSE) · [DAVE 研究プロジェクト](https://github.com/daheekwon/DAVE)
