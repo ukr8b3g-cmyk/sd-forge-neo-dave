@@ -6,7 +6,7 @@
     position: absolute !important;
     z-index: 2;
     inset-inline-start: 0.6em;
-    top: 0.42em;
+    top: 0.23em;
     width: max-content !important;
     min-width: 0 !important;
     background: transparent !important;
@@ -15,5 +15,5 @@
     visibility: hidden;
 }
 .forge-dave .dave-fold > .label-wrap {
-    min-height: 2.4em;
+    min-height: 1.6em;
 }
