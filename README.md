@@ -26,7 +26,7 @@ For a ZIP install, extract the release ZIP into `extensions/` so that `extension
 
 Place the extension folder under Forge Neo's extensions directory and start Forge Neo. Uses Forge's PyTorch and NumPy. No additional weights are required.
 
-- Check **DAVE** in txt2img or img2img to enable it for the current session. Expand the row to change the next startup default with the orange button. Each tab has its own default, initially off. The preference is saved next to the active Forge settings file in a separate file for each tab.
+- Check **DAVE** in txt2img or img2img to enable it for the current session. Expand the row to toggle the saved startup default with the orange button; the current checkbox follows the new default immediately. Manually changing the checkbox affects only the current session. Each tab has its own default, initially off. The preference is saved next to the active Forge settings file in a separate file for each tab.
 - Open **Settings → Extensions → DAVE** for generation settings. Apply settings after editing. Reload the UI after changing the language. Auto follows Forge localization.
 - Hires.fix uses DAVE only for the initial generation unless explicitly enabled for the high-resolution pass.
 - Select **Custom** to use the strength and early step fraction sliders. A fraction of 0 enables every step. With a positive fraction, a sampler must expose Forge's sampling_sigmas schedule. The duration is rounded to the nearest step with a minimum of one.
@@ -43,7 +43,7 @@ These are starting points. Balanced uses the upstream defaults. The other preset
 
 ## Integration
 
-Forge PNG Info records the active settings. The checkbox is restored by the script and parameter differences use Forge's settings overrides. X/Y/Z Plot offers DAVE Enabled, Preset, Strength and Tau. Numeric axes override the corresponding preset values.
+Forge PNG Info records settings after DAVE is successfully applied. Explicit DAVE True/False metadata restores the current checkbox without changing the saved startup default. Missing or unrecognized DAVE metadata leaves the current checkbox unchanged; older images without the field cannot distinguish OFF from a skipped or missing DAVE installation. Parameter differences use Forge's settings overrides. X/Y/Z Plot offers DAVE Enabled, Preset, Strength and Tau. Numeric axes override the corresponding preset values.
 
 API example for the always-on script
 
@@ -90,7 +90,7 @@ Git 版の更新は拡張フォルダー内で `git pull --ff-only` を実行し
 ### 使い方
 
 1. txt2img または img2img で **DAVE** にチェックを入れて生成します。
-2. 次回起動時の初期状態を変えるには、見出しを開いてオレンジ色のボタンを押します。現在のチェック状態は変わりません。初期値は両タブともオフで、設定は Forge の設定ファイルと同じ場所にタブ別に保存されます。
+2. 次回起動時の初期状態を変えるには、見出しを開いてオレンジ色のボタンを押します。ボタンを押すと保存する起動設定と現在のチェック状態が同時に切り替わります。チェックを手動で操作した場合は、そのセッションだけに反映されます。初期値は両タブともオフで、設定は Forge の設定ファイルと同じ場所にタブ別に保存されます。
 3. **Settings → Extensions → DAVE** でプリセットを選び、**Apply settings** を押します。表示言語の Auto は Forge の言語設定に従います。言語を変えたら UI を再読み込みしてください。
 
 | プリセット | 適用強度 | 生成初期に適用する割合 |
@@ -105,7 +105,7 @@ Balanced は元ノードの既定値です。ほかの3種類はこのフォー�
 - 適用割合が 0 のときは全ステップに適用します。正の値ではステップ数に割合を掛けて最も近い整数に丸め、最低1ステップに適用します。サンプラーから `sampling_sigmas` を取得できない場合は、正の割合での補正をスキップします。
 - Hires.fix では初回生成だけに適用します。高解像度化にも使う場合は設定で有効にしてください。
 - 自動選択の対象は Anima の 8～18 番、MOSS-Image の 19～30 番です。MOSS のテキスト、参照画像のトークンと参照用 KV の前処理、指定の18チャンネルは補正対象から外します。手動指定は 0 始まりで終了番号を含みます。非対応モデルや無効な範囲では補正をスキップします。
-- PNG Info に適用設定を記録します。読み込み時はチェック状態を復元し、数値などの差分には Forge の設定上書きを使います。X/Y/Z Plot は有効状態、プリセット、強度、適用割合に対応し、数値軸がプリセットに優先します。[API の使用例](#integration)
+- DAVE の適用に成功した場合は PNG Info に設定を記録します。読み込み時に DAVE の明示的な True／False があれば現在のチェックだけを復元し、起動設定は変更しません。DAVE の記録がない場合や認識できない値の場合は、現在のチェックを維持します。古い画像に記録がない場合、オフだったのか、適用がスキップされたのかは区別できません。数値などの差分には Forge の設定上書きを使います。X/Y/Z Plot は有効状態、プリセット、強度、適用割合に対応し、数値軸がプリセットに優先します。[API の使用例](#integration)
 
 ### 動作確認とクレジット
 

@@ -101,7 +101,17 @@ def toggle(tab, ja):
         tmp = path.with_suffix(".tmp")
         tmp.write_text("on" if value else "off", encoding="utf-8")
         tmp.replace(path)
-        return gr.update(value=label(value, ja))
+        return gr.update(value=label(value, ja)), gr.update(value=value)
+
+
+def restore_enabled(data):
+    """Only explicit, recognized DAVE metadata changes the session checkbox."""
+    value = str(data.get("DAVE")).strip().lower()
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    return None
 
 
 class Script(scripts.Script):
@@ -124,9 +134,9 @@ class Script(scripts.Script):
             )
             with gr.Accordion("DAVE", open=False, elem_classes=["dave-fold"]):
                 button = gr.Button(label(initial, ja), variant="primary", elem_id=f"dave_{tab}_startup")
-                button.click(fn=lambda: toggle(tab, ja), inputs=[], outputs=button, show_progress="hidden")
+                button.click(fn=lambda: toggle(tab, ja), inputs=[], outputs=[button, enabled], show_progress="hidden")
         enabled.do_not_save_to_config = button.do_not_save_to_config = True
-        self.infotext_fields = [(enabled, lambda data: str(data.get("DAVE", False)).lower() == "true")]
+        self.infotext_fields = [(enabled, restore_enabled)]
         return [enabled]
 
     def process_before_every_sampling(self, p, enabled=False, **kwargs):
