@@ -1,6 +1,6 @@
 # DAVE for Forge Neo
 
-[日本語はこちら](#japanese) · [Download v0.1.0](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.1.0/sd-forge-neo-dave-v0.1.0.zip)
+[日本語はこちら](#japanese) · [Download v0.2.0](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.2.0/sd-forge-neo-dave-v0.2.0.zip)
 
 **Forge Neo only.** This is an independent fork of [sorryhyun/ComfyUI-Anima-DAVE](https://github.com/sorryhyun/ComfyUI-Anima-DAVE/tree/38d03029adaf6b5f9a314e4563f4932640608fe3), adapted for Forge Neo. It supports Anima and MOSS-Image. ComfyUI, reForge and other WebUI builds are outside this fork’s scope.
 
@@ -26,10 +26,11 @@ For a ZIP install, extract the release ZIP into `extensions/` so that `extension
 
 Place the extension folder under Forge Neo's extensions directory and start Forge Neo. Uses Forge's PyTorch and NumPy. No additional weights are required.
 
-- Check **DAVE** in txt2img or img2img to enable it for the current session. Expand the row to toggle the saved startup default with the orange button; the current checkbox follows the new default immediately. Manually changing the checkbox affects only the current session. Each tab has its own default, initially off. The preference is saved next to the active Forge settings file in a separate file for each tab.
-- Open **Settings → Extensions → DAVE** for generation settings. Apply settings after editing. Reload the UI after changing the language. Auto follows Forge localization.
+- Check **DAVE** in txt2img or img2img, expand the row and choose a **Preset**. Each tab has its own controls. Adjust **Strength** from 0 to 1 in steps of 0.01. Zero skips DAVE.
+- Moving the slider switches to **Custom** and keeps the preset’s early step fraction. Selecting **Custom** from the menu loads the saved custom strength and fraction. Changes here apply to the current session.
+- To change the defaults, open **Settings → Extensions → DAVE**, click **Apply settings** after editing and reload the UI. Auto follows Forge localization. A fraction of 0 enables every step. A positive fraction requires the sampler’s `sampling_sigmas` schedule and rounds to the nearest step with a minimum of one.
+- The orange button changes the startup default and the current checkbox together. Manually checking DAVE affects only the current session. Startup defaults are initially off and saved separately for each tab beside the active Forge settings file.
 - Hires.fix uses DAVE only for the initial generation unless explicitly enabled for the high-resolution pass.
-- Select **Custom** to use the strength and early step fraction sliders. A fraction of 0 enables every step. With a positive fraction, a sampler must expose Forge's sampling_sigmas schedule. The duration is rounded to the nearest step with a minimum of one.
 - Automatic block selection uses Anima blocks 8–18 or MOSS-Image layers 19–30. MOSS text, appended reference tokens, reference KV preprocessing and 18 excluded channels are preserved. Custom ranges are zero-based and inclusive. Incompatible models and invalid ranges are skipped.
 
 | Preset | Strength | Early step fraction |
@@ -43,7 +44,7 @@ These are starting points. Balanced uses the upstream defaults. The other preset
 
 ## Integration
 
-Forge PNG Info records settings after DAVE is successfully applied. Explicit DAVE True/False metadata restores the current checkbox without changing the saved startup default. Missing or unrecognized DAVE metadata leaves the current checkbox unchanged; older images without the field cannot distinguish OFF from a skipped or missing DAVE installation. Parameter differences use Forge's settings overrides. X/Y/Z Plot offers DAVE Enabled, Preset, Strength and Tau. Numeric axes override the corresponding preset values.
+Forge PNG Info records settings after DAVE is successfully applied. Explicit DAVE True/False metadata restores the current checkbox without changing the saved startup default. Missing or unrecognized DAVE metadata leaves the current checkbox unchanged; older images without the field cannot distinguish OFF from a skipped or missing DAVE installation. PNG Info restores the preset, strength and early step fraction when present. Other settings use Forge's overrides. X/Y/Z Plot offers DAVE Enabled, Preset, Strength and Tau. Numeric axes override the corresponding preset values.
 
 API example for the always-on script
 
@@ -53,7 +54,7 @@ API example for the always-on script
 
 ## Compatibility and credits
 
-Tested on Forge Neo 2.34 with anima-Luc_v4 and Moss-Luc-v4-int8 using Euler / Simple, 20 steps and CFG 3. All four presets and OFF were tested at one fixed seed. This verifies activation and reproducibility for that setup. The best preset depends on your prompt and model.
+The original release was tested on Forge Neo 2.34 with anima-Luc_v4 and Moss-Luc-v4-int8 using Euler / Simple, 20 steps and CFG 3. All four presets and OFF were tested at one fixed seed. This verifies activation and reproducibility for that setup. The best preset depends on your prompt and model.
 
 The masks and attenuation math come from [Seunghyun Ji’s original node](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) v0.2.2, © 2026 Seunghyun Ji, [MIT license](LICENSE). This fork replaces the ComfyUI entry point with Forge Neo sampling hooks, controls, presets and settings. [DAVE research project](https://github.com/daheekwon/DAVE)
 
@@ -63,7 +64,7 @@ The masks and attenuation math come from [Seunghyun Ji’s original node](https:
 
 ## DAVE for Forge Neo 日本語ガイド
 
-[English](#dave-for-forge-neo) · [v0.1.0 の ZIP をダウンロード](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.1.0/sd-forge-neo-dave-v0.1.0.zip)
+[English](#dave-for-forge-neo) · [v0.2.0 の ZIP をダウンロード](https://github.com/ukr8b3g-cmyk/sd-forge-neo-dave/releases/download/v0.2.0/sd-forge-neo-dave-v0.2.0.zip)
 
 **Forge Neo 専用の拡張機能です。** [sorryhyun 氏の ComfyUI-Anima-DAVE](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) をフォークし、Forge Neo 向けに移植しました。対応モデルは Anima と MOSS-Image です。ComfyUI、reForge、その他の WebUI は対象外です。
 
@@ -89,9 +90,10 @@ Git 版の更新は拡張フォルダー内で `git pull --ff-only` を実行し
 
 ### 使い方
 
-1. txt2img または img2img で **DAVE** にチェックを入れて生成します。
-2. 次回起動時の初期状態を変えるには、見出しを開いてオレンジ色のボタンを押します。ボタンを押すと保存する起動設定と現在のチェック状態が同時に切り替わります。チェックを手動で操作した場合は、そのセッションだけに反映されます。初期値は両タブともオフで、設定は Forge の設定ファイルと同じ場所にタブ別に保存されます。
-3. **Settings → Extensions → DAVE** でプリセットを選び、**Apply settings** を押します。表示言語の Auto は Forge の言語設定に従います。言語を変えたら UI を再読み込みしてください。
+1. txt2img または img2img で **DAVE** にチェックを入れ、見出しを開いて **プリセット** を選びます。
+2. **適用強度** は 0～1 の範囲で 0.01 刻みに調整できます。0 では補正しません。スライダーを動かすと、適用割合を保ったまま **Custom** に切り替わります。メニューから **Custom** を選ぶと、設定画面に保存した強度と適用割合を読み込みます。
+3. 生成画面での変更はタブごとに独立し、そのセッションだけに反映されます。初期値を変える場合は **Settings → Extensions → DAVE** で設定し、**Apply settings** を押して UI を再読み込みしてください。表示言語の Auto は Forge の言語設定に従います。
+4. オレンジ色のボタンは、次回起動時と現在のチェック状態を同時に切り替えます。チェックだけを手動で変えても起動設定は変わりません。初期値は両タブともオフで、起動設定は Forge の設定ファイルと同じ場所にタブ別に保存されます。
 
 | プリセット | 適用強度 | 生成初期に適用する割合 |
 | --- | ---: | ---: |
@@ -100,15 +102,15 @@ Git 版の更新は拡張フォルダー内で `git pull --ff-only` を実行し
 | Creative | 0.15 | 0.10 |
 | Strong | 0.50 | 0.10 |
 
-Balanced は元ノードの既定値です。ほかの3種類はこのフォークで追加しました。強度と適用割合を手動で変えるには **Custom** を選びます。
+Balanced は元ノードの既定値です。ほかの3種類はこのフォークで追加しました。適用割合を指定するには設定画面で **Custom** の値を変更します。
 
 - 適用割合が 0 のときは全ステップに適用します。正の値ではステップ数に割合を掛けて最も近い整数に丸め、最低1ステップに適用します。サンプラーから `sampling_sigmas` を取得できない場合は、正の割合での補正をスキップします。
 - Hires.fix では初回生成だけに適用します。高解像度化にも使う場合は設定で有効にしてください。
 - 自動選択の対象は Anima の 8～18 番、MOSS-Image の 19～30 番です。MOSS のテキスト、参照画像のトークンと参照用 KV の前処理、指定の18チャンネルは補正対象から外します。手動指定は 0 始まりで終了番号を含みます。非対応モデルや無効な範囲では補正をスキップします。
-- DAVE の適用に成功した場合は PNG Info に設定を記録します。読み込み時に DAVE の明示的な True／False があれば現在のチェックだけを復元し、起動設定は変更しません。DAVE の記録がない場合や認識できない値の場合は、現在のチェックを維持します。古い画像に記録がない場合、オフだったのか、適用がスキップされたのかは区別できません。数値などの差分には Forge の設定上書きを使います。X/Y/Z Plot は有効状態、プリセット、強度、適用割合に対応し、数値軸がプリセットに優先します。[API の使用例](#integration)
+- DAVE の適用に成功した場合は PNG Info に設定を記録します。読み込み時に DAVE の明示的な True／False があれば現在のチェックだけを復元し、起動設定は変更しません。DAVE の記録がない場合や認識できない値の場合は、現在のチェックを維持します。古い画像に記録がない場合、オフだったのか、適用がスキップされたのかは区別できません。プリセット、強度、適用割合の記録があれば生成画面に復元し、それ以外の差分には Forge の設定上書きを使います。X/Y/Z Plot は有効状態、プリセット、強度、適用割合に対応し、数値軸がプリセットに優先します。[API の使用例](#integration)
 
 ### 動作確認とクレジット
 
-Forge Neo 2.34 の anima-Luc_v4 と Moss-Luc-v4-int8 で、Euler / Simple、20 ステップ、CFG 3、同一 Seed でオフと全4プリセットの動作を確認しました。構図の変化はモデルやプロンプトによって異なります。
+初回リリースでは Forge Neo 2.34 の anima-Luc_v4 と Moss-Luc-v4-int8 で、Euler / Simple、20 ステップ、CFG 3、同一 Seed でオフと全4プリセットの動作を確認しました。構図の変化はモデルやプロンプトによって異なります。
 
 [元ノード](https://github.com/sorryhyun/ComfyUI-Anima-DAVE) v0.2.2 のマスクと補正計算を引き継ぎ、生成処理への組み込み、操作パネル、プリセット、設定画面を Forge Neo 向けに実装しました。© 2026 Seunghyun Ji · [MIT ライセンス](LICENSE) · [DAVE 研究プロジェクト](https://github.com/daheekwon/DAVE)

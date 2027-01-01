@@ -13,7 +13,6 @@ from unittest.mock import patch
 
 import gradio as gr
 
-
 SOURCE = Path(__file__).resolve().parents[1] / "scripts" / "dave_neo.py"
 
 
@@ -37,7 +36,7 @@ class TestStartupUI(unittest.TestCase):
     def ui(self, is_img2img):
         script = self.code["Script"]()
         with gr.Blocks() as demo:
-            (checkbox,) = script.ui(is_img2img)
+            checkbox, preset, strength, tau = script.ui(is_img2img)
         tab = "img2img" if is_img2img else "txt2img"
         button = next(c for c in demo.blocks.values() if getattr(c, "elem_id", None) == f"dave_{tab}_startup")
         fn = next(f for f in demo.fns.values() if f.fn is not None)
@@ -45,7 +44,50 @@ class TestStartupUI(unittest.TestCase):
         self.assertTrue(checkbox.do_not_save_to_config)
         self.assertTrue(button.do_not_save_to_config)
         self.assertIs(script.infotext_fields[0][0], checkbox)
+        self.assertEqual(script.infotext_fields[1:], [(preset, "DAVE Preset"), (strength, "DAVE Strength"), (tau, "DAVE Tau")])
+        self.assertTrue(all(c.do_not_save_to_config for c in (preset, strength, tau)))
         return checkbox, button, fn.fn, script.infotext_fields[0][1]
+
+    def test_generation_controls(self):
+        opts = self.shared.opts
+        opts.dave_preset, opts.dave_strength, opts.dave_tau = "Strong", 0.22, 0.07
+        opts.dave_hires = opts.dave_custom_blocks = False
+        script = self.code["Script"]()
+        script.is_img2img = False
+        with gr.Blocks():
+            enabled, preset, strength, tau = script.ui(False)
+        self.assertEqual((preset.value, strength.value, tau.value), ("Strong", 0.5, 0.1))
+        self.assertEqual((strength.minimum, strength.maximum, strength.step), (0, 1, 0.01))
+        self.assertFalse(enabled.value)
+        objects = SimpleNamespace(unet=object())
+        p = SimpleNamespace(is_hr_pass=False, sd_model=SimpleNamespace(forge_objects=objects), extra_generation_params={})
+        with patch("forge_dave.patch", return_value=(objects.unet, "moss")) as hook:
+            run = script.process_before_every_sampling
+            run(p, False, "Strong", 0.5, 0.1)
+            run(p, True, "Custom", 0.0, 0.1)
+            hook.assert_not_called()
+            for name, pair in self.code["PRESETS"].items():
+                run(p, True, name, *pair)
+                hook.assert_called_with(objects.unet, *pair, None, None)
+                self.assertEqual(p.extra_generation_params["DAVE Preset"], name)
+            run(p, True, "Custom", 0.38, 0.1)
+            hook.assert_called_with(objects.unet, 0.38, 0.1, None, None)
+            self.assertEqual(p.extra_generation_params["DAVE Strength"], 0.38)
+            self.assertEqual(p.extra_generation_params["DAVE Tau"], 0.1)
+            self.assertEqual((opts.dave_preset, opts.dave_strength, opts.dave_tau), ("Strong", 0.22, 0.07))
+            p.is_api, opts.dave_preset = True, "Custom"
+            run(p, True, *script.initial_controls)
+            hook.assert_called_with(objects.unet, 0.22, 0.07, None, None)
+            run(p, True)
+            hook.assert_called_with(objects.unet, 0.22, 0.07, None, None)
+            p.is_api, p.dave_preset, p.dave_strength = False, "Subtle", 0.41
+            run(p, True, "Strong", 0.5, 0.1)
+            hook.assert_called_with(objects.unet, 0.41, 0.06, None, None)
+            self.assertEqual(p.extra_generation_params["DAVE Preset"], "Custom")
+            p.is_hr_pass = True
+            hook.reset_mock()
+            run(p, True, "Strong", 0.5, 0.1)
+            hook.assert_not_called()
 
     def test_startup_defaults_and_tab_independence(self):
         self.assertFalse(self.ui(False)[0].value)

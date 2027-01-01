@@ -1,7 +1,7 @@
 [project]
 name = "sd-forge-neo-dave"
 description = "Anima and MOSS-Image composition diversity for Forge Neo"
-version = "0.1.0"
+version = "0.2.0"
 license = { file = "LICENSE" }
 dependencies = ["torch", "numpy"]
 

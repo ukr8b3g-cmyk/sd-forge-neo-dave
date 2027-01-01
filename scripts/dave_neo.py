@@ -1,5 +1,6 @@
 """DAVE for Forge Neo — local fork of sorryhyun/ComfyUI-Anima-DAVE."""
 
+import json
 from pathlib import Path
 from threading import Lock
 
@@ -114,6 +115,15 @@ def restore_enabled(data):
     return None
 
 
+def saved_controls():
+    opts = shared.opts
+    preset = getattr(opts, "dave_preset", "Balanced")
+    if preset not in PRESETS and preset != "Custom":
+        preset = "Balanced"
+    custom = (getattr(opts, "dave_strength", 0.30), getattr(opts, "dave_tau", 0.06))
+    return preset, {**PRESETS, "Custom": custom}
+
+
 class Script(scripts.Script):
     def title(self):
         return "DAVE"
@@ -124,6 +134,8 @@ class Script(scripts.Script):
     def ui(self, is_img2img):
         tab = "img2img" if is_img2img else "txt2img"
         initial, ja = startup(tab), japanese()
+        default, values = saved_controls()
+        self.initial_controls = (default, *values[default])
         with gr.Group(elem_id=f"dave_{tab}", elem_classes=["forge-dave"]):
             enabled = gr.Checkbox(
                 label="DAVE",
@@ -133,18 +145,45 @@ class Script(scripts.Script):
                 elem_id=f"dave_{tab}_enabled",
             )
             with gr.Accordion("DAVE", open=False, elem_classes=["dave-fold"]):
+                with gr.Row():
+                    preset = gr.Dropdown(
+                        choices=list(values), value=default, label="プリセット" if ja else "Preset",
+                        filterable=False, min_width=130, elem_id=f"dave_{tab}_preset",
+                    )
+                    strength = gr.Slider(
+                        minimum=0, maximum=1, step=0.01, value=values[default][0],
+                        label="適用強度" if ja else "Strength", scale=2, min_width=170,
+                        elem_id=f"dave_{tab}_strength",
+                    )
+                # A strength edit retains the selected preset's early-step fraction.
+                tau = gr.Number(value=values[default][1], visible=False, label="DAVE Tau")
+                preset.input(fn=None, inputs=preset, outputs=[strength, tau], queue=False,
+                             js=f"(name) => ({json.dumps(values)})[name]")
+                strength.input(fn=None, outputs=preset, queue=False, js="() => 'Custom'")
                 button = gr.Button(label(initial, ja), variant="primary", elem_id=f"dave_{tab}_startup")
                 button.click(fn=lambda: toggle(tab, ja), inputs=[], outputs=[button, enabled], show_progress="hidden")
-        enabled.do_not_save_to_config = button.do_not_save_to_config = True
-        self.infotext_fields = [(enabled, restore_enabled)]
-        return [enabled]
+        for control in (enabled, button, preset, strength, tau):
+            control.do_not_save_to_config = True
+        self.infotext_fields = [(enabled, restore_enabled), (preset, "DAVE Preset"),
+                                (strength, "DAVE Strength"), (tau, "DAVE Tau")]
+        return [enabled, preset, strength, tau]
 
-    def process_before_every_sampling(self, p, enabled=False, **kwargs):
+    def process_before_every_sampling(self, p, enabled=False, preset=None, strength=None, tau=None, **kwargs):
         opts = shared.opts
         if not getattr(p, "dave_enabled", enabled) or (p.is_hr_pass and not opts.dave_hires):
             return
-        preset = getattr(p, "dave_preset", opts.dave_preset)
-        strength, tau = PRESETS.get(preset, (opts.dave_strength, opts.dave_tau))
+        # Forge fills missing API arguments with the values recorded when building the UI.
+        if preset is None or (getattr(p, "is_api", False) and
+                              (preset, strength, tau) == getattr(self, "initial_controls", None)):
+            preset, strength, tau = opts.dave_preset, opts.dave_strength, opts.dave_tau
+        preset = getattr(p, "dave_preset", preset)
+        if preset in PRESETS:
+            strength, tau = PRESETS[preset]
+        elif preset == "Custom":
+            strength = opts.dave_strength if strength is None else strength
+            tau = opts.dave_tau if tau is None else tau
+        else:
+            return
         if hasattr(p, "dave_strength") or hasattr(p, "dave_tau"):
             strength = getattr(p, "dave_strength", strength)
             tau = getattr(p, "dave_tau", tau)
